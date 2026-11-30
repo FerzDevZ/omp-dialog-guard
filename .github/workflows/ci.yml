@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    name: core tests (${{ matrix.cxx }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cxx: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run the core tests
+        env:
+          CXX: ${{ matrix.cxx }}
+        run: ./scripts/test.sh
+
+  cmake:
+    name: cmake core build (ctest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOMP_DIALOG_GUARD_BUILD_OPENMP=OFF
+
+      - name: Build
+        run: cmake --build build -j
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+  component-64:
+    name: open.mp component (x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build against the open.mp SDK and run the load test
+        run: ./scripts/build-openmp.sh
+
+      - name: Verify architecture
+        run: file build/DialogGuard.so | grep -q 'x86-64'
+
+  component-32:
+    name: open.mp component (i386, as deployed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the 32-bit toolchain
+        run: sudo apt-get update && sudo apt-get install -y g++-multilib
+
+      - name: Build 32-bit
+        run: ./scripts/build-openmp.sh --32
+
+      - name: Verify architecture
+        run: file build/DialogGuard.so | grep -qE '80386|i386'

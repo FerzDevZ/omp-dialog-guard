@@ -1,0 +1,15 @@
+build/
+.deps/
+cmake-build-*/
+*.o
+*.obj
+*.so
+*.dll
+*.exe
+*.amx
+*.log
+guard_rejects.log
+.DS_Store
+.idea/
+.vscode/
+compile_commands.json
