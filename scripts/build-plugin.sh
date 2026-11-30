@@ -64,7 +64,7 @@ echo "compiling $OUT/DialogGuard.so (i386)"
 "$CXX" -m32 -shared -fPIC -DLINUX -std=c++17 -O2 \
   -Wall -Wextra -Wpedantic -Wno-attributes \
   -Iinclude -I"$SDK" -I"$COMPILER/source/linux" \
-  platforms/samp/plugin.cpp src/core/guard.cpp \
+  platforms/samp/plugin.cpp src/core/guard.cpp "$SDK/amxplugin.cpp" \
   -o "$OUT/DialogGuard.so"
 
 if ! file "$OUT/DialogGuard.so" | grep -qE '80386|i386'; then

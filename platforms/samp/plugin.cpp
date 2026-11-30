@@ -17,6 +17,10 @@
 #include "guard/core.hpp"
 #include "guard/settings.hpp"
 
+// Provided by amxplugin.cpp; filled from the host at Load time so the
+// amx_* wrappers can reach the server's function table.
+extern void* pAMXFunctions;
+
 namespace {
 
 guard::Settings g_settings;
@@ -146,7 +150,8 @@ PLUGIN_EXPORT unsigned int PLUGIN_CALL Supports() {
   return SUPPORTS_VERSION | SUPPORTS_AMX_NATIVES;
 }
 
-PLUGIN_EXPORT bool PLUGIN_CALL Load(void** /*ppPluginData*/) {
+PLUGIN_EXPORT bool PLUGIN_CALL Load(void** ppPluginData) {
+  pAMXFunctions = ppPluginData[PLUGIN_DATA_AMX_EXPORTS];
   g_started = std::chrono::steady_clock::now();
   std::vector<std::string> errors;
   g_settings = guard::LoadSettings("guard.ini", &errors);

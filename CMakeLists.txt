@@ -140,6 +140,9 @@ if(OMP_DIALOG_GUARD_BUILD_PLUGIN)
   add_library(dialog_guard_plugin SHARED
     platforms/samp/plugin.cpp
     src/core/guard.cpp
+    # Defines the amx_* wrappers; without it the .so has undefined symbols and
+    # the server refuses to start it.
+    ${OMP_DIALOG_GUARD_SAMP_SDK}/amxplugin.cpp
   )
   target_include_directories(dialog_guard_plugin PRIVATE ${DIALOG_GUARD_PLUGIN_INCLUDES})
   target_compile_definitions(dialog_guard_plugin PRIVATE LINUX)
