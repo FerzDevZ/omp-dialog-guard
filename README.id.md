@@ -51,6 +51,10 @@ Log server memuat `[DialogGuard] loaded, max_age=300000 ms, on_reject=log`.
 
 ## Penggunaan
 
+Untuk gamemode yang sudah berjalan dengan banyak titik pemanggilan dialog, ikuti
+`docs/INTEGRATION.id.md`: di sana dijelaskan migrasi bertahap, saklar rollout,
+dan uji yang dijalankan sebelum penegakan.
+
 ```pawn
 #include <guard>
 
@@ -115,6 +119,7 @@ hanya tidak dijaga.
 
 | Dokumen | Isi |
 | --- | --- |
+| `docs/INTEGRATION.id.md` | migrasi bertahap, rollout, verifikasi, penanganan masalah |
 | `docs/DESIGN.id.md` | yang divalidasi inti, model state, urutan keputusan |
 | `docs/API.id.md` | native, semantik, konfigurasi |
 | `docs/PLAN.id.md` | sisa pekerjaan dan risiko |

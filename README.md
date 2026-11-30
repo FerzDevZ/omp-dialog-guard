@@ -50,6 +50,10 @@ The server log contains `[DialogGuard] loaded, max_age=300000 ms, on_reject=log`
 
 ## Usage
 
+For an existing gamemode with many dialog call sites, follow
+`docs/INTEGRATION.md`: it covers staged migration, the rollout switch and the
+tests to run before enforcing.
+
 ```pawn
 #include <guard>
 
@@ -114,6 +118,7 @@ not guarded.
 
 | Document | Contents |
 | --- | --- |
+| `docs/INTEGRATION.md` | staged migration, rollout, verification, troubleshooting |
 | `docs/DESIGN.md` | what the core validates, state model, decision order |
 | `docs/API.md` | natives, semantics, configuration |
 | `docs/PLAN.md` | remaining work and risks |
