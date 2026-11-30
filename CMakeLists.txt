@@ -8,9 +8,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(OMP_DIALOG_GUARD_BUILD_TESTS "Build the portable core tests" ON)
 option(OMP_DIALOG_GUARD_BUILD_OPENMP "Build the open.mp component" ON)
 option(OMP_DIALOG_GUARD_BUILD_LOAD_TEST "Build the dlopen ABI smoke test" ON)
+option(OMP_DIALOG_GUARD_BUILD_PLUGIN "Build the legacy SA-MP plugin" ON)
 
 set(OMP_DIALOG_GUARD_SDK "" CACHE PATH
     "open.mp SDK root (contains include/sdk.hpp and include/Server/)")
+set(OMP_DIALOG_GUARD_SAMP_SDK "" CACHE PATH
+    "Legacy SA-MP SDK root (contains amx/amx.h and plugincommon.h)")
 # Parent of pawn-natives/ and pawnc/source used by pawn-natives / amx headers.
 set(OMP_DIALOG_GUARD_PAWN_ROOT "/home/boxd/.hermes/cache/scratch" CACHE PATH
     "Directory containing pawn-natives/ and pawnc/source")
@@ -25,6 +28,11 @@ if(OMP_DIALOG_GUARD_BUILD_TESTS)
   add_executable(dialog_guard_tests tests/main.cpp)
   target_link_libraries(dialog_guard_tests PRIVATE dialog_guard_core)
   add_test(NAME dialog_guard_core_tests COMMAND dialog_guard_tests)
+
+  # Header-only guard.ini parser, shared by the component and the plugin.
+  add_executable(dialog_guard_settings_tests tests/settings_test.cpp)
+  target_link_libraries(dialog_guard_settings_tests PRIVATE dialog_guard_core)
+  add_test(NAME dialog_guard_settings_tests COMMAND dialog_guard_settings_tests)
 endif()
 
 # --- open.mp component -----------------------------------------------------
@@ -109,4 +117,37 @@ int main(int argc, char** argv) {
                $<TARGET_FILE:dialog_guard_openmp>)
     endif()
   endif()
+endif()
+
+# --- Legacy SA-MP plugin ---------------------------------------------------
+if(OMP_DIALOG_GUARD_BUILD_PLUGIN)
+  if(NOT OMP_DIALOG_GUARD_SAMP_SDK)
+    message(FATAL_ERROR "OMP_DIALOG_GUARD_BUILD_PLUGIN requires -DOMP_DIALOG_GUARD_SAMP_SDK=<path>")
+  endif()
+
+  set(DIALOG_GUARD_PLUGIN_INCLUDES
+    include
+    ${OMP_DIALOG_GUARD_SAMP_SDK}
+  )
+  # Linux AMX/Pawn platform headers, only when the tree actually carries them.
+  if(EXISTS ${OMP_DIALOG_GUARD_PAWN_ROOT}/compiler/source/linux)
+    list(APPEND DIALOG_GUARD_PLUGIN_INCLUDES
+      ${OMP_DIALOG_GUARD_PAWN_ROOT}/compiler/source/linux)
+  endif()
+
+  # guard.cpp is compiled in directly: the plugin is a self-contained .so and
+  # must not depend on the static core archive at load time.
+  add_library(dialog_guard_plugin SHARED
+    platforms/samp/plugin.cpp
+    src/core/guard.cpp
+  )
+  target_include_directories(dialog_guard_plugin PRIVATE ${DIALOG_GUARD_PLUGIN_INCLUDES})
+  target_compile_definitions(dialog_guard_plugin PRIVATE LINUX)
+  target_compile_options(dialog_guard_plugin PRIVATE -Wall -Wextra -Wpedantic -Wshadow
+    # amx.h marks char arrays PACKED; gcc ignores it and warns under -Wattributes.
+    -Wno-attributes)
+  set_target_properties(dialog_guard_plugin PROPERTIES
+    PREFIX ""
+    OUTPUT_NAME "DialogGuard"
+  )
 endif()

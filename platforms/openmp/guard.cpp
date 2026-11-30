@@ -11,35 +11,15 @@
 
 #include <cctype>
 #include <chrono>
+#include <vector>
 #include <cstdlib>
 #include <fstream>
 #include <string>
 
 #include "guard/core.hpp"
+#include "guard/settings.hpp"
 
 namespace {
-
-struct Settings {
-  double max_age_ms = 300000.0;
-  bool allow_unknown = true;
-  int reject_limit = 5;
-  bool kick_on_reject = false;
-  bool log_rejects = true;
-};
-
-std::string Trim(std::string text) {
-  std::size_t begin = 0;
-  std::size_t end = text.size();
-  while (begin < end && std::isspace(static_cast<unsigned char>(text[begin]))) ++begin;
-  while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1]))) --end;
-  return text.substr(begin, end - begin);
-}
-
-bool ParseBool(const std::string& value, bool* out) {
-  if (value == "1" || value == "true" || value == "yes" || value == "on") { *out = true; return true; }
-  if (value == "0" || value == "false" || value == "no" || value == "off") { *out = false; return true; }
-  return false;
-}
 
 const char* VerdictName(guard::Verdict verdict) {
   switch (verdict) {
@@ -171,63 +151,17 @@ class DialogGuard final : public IComponent,
 
  private:
   void LoadSettings() {
-    std::ifstream file("guard.ini");
-    if (!file) {
-      if (core_) core_->printLn("[DialogGuard] guard.ini not found, using defaults");
-      return;
-    }
-
-    std::string line;
-    std::string section;
-    int line_no = 0;
-    while (std::getline(file, line)) {
-      ++line_no;
-      line = Trim(line);
-      if (line.empty() || line[0] == '#' || line[0] == ';') continue;
-      if (line.front() == '[') {
-        const std::size_t close = line.find(']');
-        section = close == std::string::npos ? line.substr(1) : line.substr(1, close - 1);
-        continue;
-      }
-
-      const std::size_t eq = line.find('=');
-      if (eq == std::string::npos || section != "guard") continue;
-      const std::string key = Trim(line.substr(0, eq));
-      const std::string value = Trim(line.substr(eq + 1));
-
-      if (key == "max_age_ms") {
-        char* end = nullptr;
-        const double parsed = std::strtod(value.c_str(), &end);
-        if (end == value.c_str() || *end != '\0' || parsed < 0.0) {
-          if (core_) core_->printLn("[DialogGuard] guard.ini:%d max_age_ms is invalid", line_no);
-          continue;
-        }
-        settings_.max_age_ms = parsed;
-      } else if (key == "allow_unknown") {
-        if (!ParseBool(value, &settings_.allow_unknown))
-          if (core_) core_->printLn("[DialogGuard] guard.ini:%d allow_unknown is invalid", line_no);
-      } else if (key == "reject_limit") {
-        char* end = nullptr;
-        const long parsed = std::strtol(value.c_str(), &end, 10);
-        if (end == value.c_str() || *end != '\0' || parsed < 0) {
-          if (core_) core_->printLn("[DialogGuard] guard.ini:%d reject_limit is invalid", line_no);
-          continue;
-        }
-        settings_.reject_limit = static_cast<int>(parsed);
-      } else if (key == "on_reject") {
-        if (value == "kick") settings_.kick_on_reject = true;
-        else if (value == "log") settings_.kick_on_reject = false;
-        else if (core_) core_->printLn("[DialogGuard] guard.ini:%d on_reject must be log|kick", line_no);
-      } else {
-        if (core_) core_->printLn("[DialogGuard] guard.ini:%d unknown key %s", line_no, key.c_str());
-      }
+    std::vector<std::string> errors;
+    settings_ = guard::LoadSettings("guard.ini", &errors);
+    for (const auto& error : errors) {
+      if (core_) core_->printLn("[DialogGuard] guard.ini %s", error.c_str());
     }
   }
 
   ICore* core_ = nullptr;
   IPawnComponent* pawn_ = nullptr;
   guard::GuardManager guards_;
-  Settings settings_;
+  guard::Settings settings_;
   const std::chrono::steady_clock::time_point started_ = std::chrono::steady_clock::now();
 };
 

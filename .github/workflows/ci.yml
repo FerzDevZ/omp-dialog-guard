@@ -1,9 +1,13 @@
+---
 name: ci
 
-on:
+on:  # yamllint disable-line rule:truthy
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   core:
@@ -15,6 +19,10 @@ jobs:
         cxx: [g++, clang++]
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install clang
+        if: matrix.cxx == 'clang++'
+        run: sudo apt-get update && sudo apt-get install -y clang
 
       - name: Build and run the core tests
         env:
@@ -28,7 +36,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOMP_DIALOG_GUARD_BUILD_OPENMP=OFF
+        run: >-
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          -DOMP_DIALOG_GUARD_BUILD_OPENMP=OFF
+          -DOMP_DIALOG_GUARD_BUILD_PLUGIN=OFF
 
       - name: Build
         run: cmake --build build -j
@@ -48,17 +59,41 @@ jobs:
       - name: Verify architecture
         run: file build/DialogGuard.so | grep -q 'x86-64'
 
-  component-32:
-    name: open.mp component (i386, as deployed)
+  plugin-32:
+    name: legacy plugin (i386, g++-multilib)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
+      # build-plugin.sh probes for -m32 and exits 2 without this.
       - name: Install the 32-bit toolchain
         run: sudo apt-get update && sudo apt-get install -y g++-multilib
 
-      - name: Build 32-bit
-        run: ./scripts/build-openmp.sh --32
+      - name: Build the i386 plugin
+        run: ./scripts/build-plugin.sh
 
       - name: Verify architecture
         run: file build/DialogGuard.so | grep -qE '80386|i386'
+
+  smoke-i386:
+    name: server smoke (i386)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      # g++-multilib for the plugin build; the i386 runtime is for omp-server.
+      - name: Install the 32-bit toolchain and runtime
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y g++-multilib libc6:i386 libstdc++6:i386 \
+            zlib1g:i386
+
+      - name: Build the i386 plugin
+        run: ./scripts/build-plugin.sh
+
+      - name: Boot the real open.mp server with the plugin loaded
+        run: >-
+          ./scripts/smoke-server.sh --plugin --lib build/DialogGuard.so
+          --seconds 15
